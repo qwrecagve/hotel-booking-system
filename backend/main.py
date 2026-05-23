@@ -1,310 +1,250 @@
+import os
 from fastapi import FastAPI, HTTPException, status
 from fastapi.staticfiles import StaticFiles
+from fastapi.responses import FileResponse
 from fastapi.middleware.cors import CORSMiddleware
+from backEnd.database import (
+    get_db_connection, init_db, map_row_to_room, map_row_to_person,
+    check_room_availability
+)
+from backEnd.models import (
+    Booking, RoomAlreadyBookedException, InvalidBookingException, RoomNotFoundException
+)
+from backEnd.schemas import RoomCreate, CustomerCreate, StaffCreate, BookingCreate
 from datetime import datetime
-import os
-import sqlite3
-
-from .database import (
-    init_db, get_db_connection, check_room_availability,
-    load_room_from_row, load_customer_from_row, load_staff_from_row
-)
-from .models import (
-    Booking, RoomAlreadyBookedException, InvalidBookingException, 
-    RoomNotFoundException, StandardRoom, DeluxeRoom, SuiteRoom, Customer, Staff
-)
-from .schemas import RoomCreate, CustomerCreate, StaffCreate, BookingCreate
 
 app = FastAPI(
-    title="Mehmonxona Band Qilish Tizimi (Hotel Booking API)", 
-    version="1.0.0",
-    description="OOP va Exception Handling asosida qurilgan mehmonxona tizimi"
+    title="Grand Royal - Hotel Booking System API",
+    description="OOP va Exception Handling asosida qurilgan mehmonxonani band qilish tizimi APIsi"
 )
 
-# CORS sozlamalari
+# CORS
 app.add_middleware(
     CORSMiddleware,
     allow_origins=["*"],
+    allow_credentials=True,
     allow_methods=["*"],
-    allow_headers=["*"]
+    allow_headers=["*"],
 )
 
+# Startup
 @app.on_event("startup")
 def startup_event():
-    # Ma'lumotlar bazasini va dastlabki ma'lumotlarni yuklash
     init_db()
 
 # =====================================================================
-# API ENDPOINTS: ROOMS (XONALAR)
+# ROOMS API
 # =====================================================================
 
-@app.get("/api/rooms", tags=["Xonalar"])
+@app.get("/api/rooms")
 def get_rooms():
     conn = get_db_connection()
     cursor = conn.cursor()
-    cursor.execute("SELECT * FROM rooms ORDER BY room_number")
+    cursor.execute("SELECT room_id, room_number, price_per_night, capacity, room_type, extra_info FROM rooms")
     rows = cursor.fetchall()
-    conn.close()
     
-    rooms_list = []
-    for row in rows:
-        # DB qatorini haqiqiy OOP Room obyektiga aylantiramiz (Polimorfizm va Vorislik namoyishi)
-        room_obj = load_room_from_row(row)
-        # Obyektdan abstraksiya yordamida tafsilotlarni olamiz
-        rooms_list.append(room_obj.get_details())
+    rooms = []
+    for r in rows:
+        room_obj = map_row_to_room(r)
+        rooms.append(room_obj.get_details())
         
-    return {"status": "success", "count": len(rooms_list), "data": rooms_list}
+    conn.close()
+    return {"status": "success", "count": len(rooms), "data": rooms}
 
-@app.post("/api/rooms", tags=["Xonalar"])
-def create_room(data: RoomCreate):
+@app.post("/api/rooms", status_code=status.HTTP_201_CREATED)
+def create_room(room: RoomCreate):
     conn = get_db_connection()
     cursor = conn.cursor()
+    
+    # Xona takrorlanmasligini tekshirish
+    cursor.execute("SELECT COUNT(*) FROM rooms WHERE room_number = ?", (room.room_number,))
+    exists = cursor.fetchone()[0]
+    if exists > 0:
+        conn.close()
+        raise HTTPException(status_code=400, detail=f"Xatolik: {room.room_number}-raqamli xona allaqachon mavjud!")
+        
     try:
         cursor.execute(
             "INSERT INTO rooms (room_number, price_per_night, capacity, room_type, extra_info) VALUES (?, ?, ?, ?, ?)",
-            (data.room_number, data.price_per_night, data.capacity, data.room_type, data.extra_info)
+            (room.room_number, room.price_per_night, room.capacity, room.room_type, room.extra_info)
         )
         conn.commit()
-    except sqlite3.IntegrityError:
+    except Exception as e:
         conn.close()
-        raise HTTPException(
-            status_code=status.HTTP_400_BAD_REQUEST, 
-            detail=f"{data.room_number}-raqamli xona allaqachon mavjud!"
-        )
+        raise HTTPException(status_code=500, detail=f"Tizim xatoligi: {str(e)}")
+        
     conn.close()
-    return {"status": "success", "message": f"{data.room_number}-xona muvaffaqiyatli qo'shildi!"}
+    return {"status": "success", "message": f"{room.room_number}-xona muvaffaqiyatli qo'shildi!"}
 
 # =====================================================================
-# API ENDPOINTS: PEOPLE (MIJOZLAR VA XODIMLAR)
+# PEOPLE API (CUSTOMERS & STAFF)
 # =====================================================================
 
-@app.get("/api/people/customers", tags=["Insonlar (Mijoz & Xodim)"])
+@app.get("/api/people/customers")
 def get_customers():
     conn = get_db_connection()
     cursor = conn.cursor()
-    cursor.execute("SELECT * FROM people WHERE role = 'Customer' ORDER BY person_id DESC")
+    cursor.execute("SELECT id, full_name, email, phone, role, passport_id, position, salary FROM people WHERE role = 'Customer'")
     rows = cursor.fetchall()
-    conn.close()
     
-    customers_list = []
-    for row in rows:
-        cust_obj = load_customer_from_row(row)
-        customers_list.append(cust_obj.get_profile())
+    customers = []
+    for r in rows:
+        cust = map_row_to_person(r)
+        customers.append(cust.get_profile())
         
-    return {"status": "success", "count": len(customers_list), "data": customers_list}
+    conn.close()
+    return {"status": "success", "data": customers}
 
-@app.post("/api/people/customers", tags=["Insonlar (Mijoz & Xodim)"])
-def create_customer(data: CustomerCreate):
+@app.post("/api/people/customers", status_code=status.HTTP_201_CREATED)
+def create_customer(cust: CustomerCreate):
     conn = get_db_connection()
     cursor = conn.cursor()
-    try:
-        cursor.execute("""
-            INSERT INTO people (full_name, email, phone, role, passport_id) 
-            VALUES (?, ?, ?, 'Customer', ?)
-        """, (data.full_name, data.email, data.phone, data.passport_id))
-        conn.commit()
-    except sqlite3.IntegrityError:
+    
+    # Email takrorlanmasligini tekshirish
+    cursor.execute("SELECT COUNT(*) FROM people WHERE email = ?", (cust.email,))
+    if cursor.fetchone()[0] > 0:
         conn.close()
-        raise HTTPException(
-            status_code=status.HTTP_400_BAD_REQUEST, 
-            detail=f"Kiritilgan email ({data.email}) boshqa foydalanuvchiga tegishli!"
+        raise HTTPException(status_code=400, detail="Ushbu elektron pochta manzili allaqachon ro'yxatdan o'tgan!")
+        
+    try:
+        cursor.execute(
+            "INSERT INTO people (full_name, email, phone, role, passport_id, position, salary) VALUES (?, ?, ?, ?, ?, NULL, NULL)",
+            (cust.full_name, cust.email, cust.phone, "Customer", cust.passport_id)
         )
+        conn.commit()
+    except Exception as e:
+        conn.close()
+        raise HTTPException(status_code=500, detail=str(e))
+        
     conn.close()
-    return {"status": "success", "message": f"Mijoz {data.full_name} muvaffaqiyatli yaratildi!"}
+    return {"status": "success", "message": f"Mijoz {cust.full_name} tizimga qo'shildi!"}
 
-@app.get("/api/people/staff", tags=["Insonlar (Mijoz & Xodim)"])
+@app.get("/api/people/staff")
 def get_staff():
     conn = get_db_connection()
     cursor = conn.cursor()
-    cursor.execute("SELECT * FROM people WHERE role = 'Staff' ORDER BY person_id DESC")
+    cursor.execute("SELECT id, full_name, email, phone, role, passport_id, position, salary FROM people WHERE role = 'Staff'")
     rows = cursor.fetchall()
-    conn.close()
     
     staff_list = []
-    for row in rows:
-        staff_obj = load_staff_from_row(row)
-        staff_list.append(staff_obj.get_profile())
+    for r in rows:
+        st = map_row_to_person(r)
+        staff_list.append(st.get_profile())
         
-    return {"status": "success", "count": len(staff_list), "data": staff_list}
+    conn.close()
+    return {"status": "success", "data": staff_list}
 
-@app.post("/api/people/staff", tags=["Insonlar (Mijoz & Xodim)"])
-def create_staff(data: StaffCreate):
+@app.post("/api/people/staff", status_code=status.HTTP_201_CREATED)
+def create_staff(st: StaffCreate):
     conn = get_db_connection()
     cursor = conn.cursor()
-    try:
-        cursor.execute("""
-            INSERT INTO people (full_name, email, phone, role, position, salary) 
-            VALUES (?, ?, ?, 'Staff', ?, ?)
-        """, (data.full_name, data.email, data.phone, data.position, data.salary))
-        conn.commit()
-    except sqlite3.IntegrityError:
+    
+    cursor.execute("SELECT COUNT(*) FROM people WHERE email = ?", (st.email,))
+    if cursor.fetchone()[0] > 0:
         conn.close()
-        raise HTTPException(
-            status_code=status.HTTP_400_BAD_REQUEST, 
-            detail=f"Kiritilgan email ({data.email}) boshqa foydalanuvchiga tegishli!"
+        raise HTTPException(status_code=400, detail="Ushbu elektron pochta manzili allaqachon ro'yxatdan o'tgan!")
+        
+    try:
+        cursor.execute(
+            "INSERT INTO people (full_name, email, phone, role, passport_id, position, salary) VALUES (?, ?, ?, ?, NULL, ?, ?)",
+            (st.full_name, st.email, st.phone, "Staff", st.position, st.salary)
         )
+        conn.commit()
+    except Exception as e:
+        conn.close()
+        raise HTTPException(status_code=500, detail=str(e))
+        
     conn.close()
-    return {"status": "success", "message": f"Xodim {data.full_name} muvaffaqiyatli yaratildi!"}
+    return {"status": "success", "message": f"Xodim {st.full_name} tizimga qo'shildi!"}
 
 # =====================================================================
-# API ENDPOINTS: BOOKINGS (BAND QILISHLAR & EXCEPTION HANDLING)
+# BOOKINGS API (CHALLENGING TRANSACTION & EXCEPTION LAYER)
 # =====================================================================
 
-@app.get("/api/bookings", tags=["Band Qilishlar"])
+@app.get("/api/bookings")
 def get_bookings():
     conn = get_db_connection()
     cursor = conn.cursor()
+    
     cursor.execute("""
-        SELECT b.booking_id, b.start_date, b.end_date, b.total_price,
-               r.room_id, r.room_number, r.price_per_night, r.capacity, r.room_type, r.extra_info,
-               c.person_id as cust_id, c.full_name as cust_name, c.email as cust_email, c.phone as cust_phone, c.passport_id as cust_passport,
-               s.person_id as staff_id, s.full_name as staff_name, s.email as staff_email, s.phone as staff_phone, s.position as staff_pos, s.salary as staff_sal
+        SELECT 
+            b.booking_id, b.start_date, b.end_date, b.total_days, b.total_price,
+            r.room_id, r.room_number, r.price_per_night, r.capacity, r.room_type, r.extra_info,
+            c.id, c.full_name, c.email, c.phone, c.role, c.passport_id, c.position, c.salary,
+            s.id, s.full_name, s.email, s.phone, s.role, s.passport_id, s.position, s.salary
         FROM bookings b
         JOIN rooms r ON b.room_id = r.room_id
-        JOIN people c ON b.customer_id = c.person_id
-        LEFT JOIN people s ON b.staff_id = s.person_id
+        JOIN people c ON b.customer_id = c.id
+        LEFT JOIN people s ON b.staff_id = s.id
         ORDER BY b.booking_id DESC
     """)
     rows = cursor.fetchall()
-    conn.close()
     
-    bookings_list = []
+    bookings = []
     for row in rows:
-        # Recreate OOP Rooms, Customers, Staff to construct OOP Booking object
-        # This shows aggregation and how objects work together
-        
-        # 1. Reconstruct Room Object
-        room_extra_info = row["extra_info"]
-        room_type = row["room_type"]
-        room_id = row["room_id"]
-        room_number = row["room_number"]
-        price = row["price_per_night"]
-        capacity = row["capacity"]
-        
-        if room_type == "Standard":
-            room_obj = StandardRoom(room_id, room_number, price, capacity)
-        elif room_type == "Deluxe":
-            import json
-            extra = json.loads(room_extra_info) if room_extra_info else {}
-            room_obj = DeluxeRoom(room_id, room_number, price, capacity, extra.get("has_mini_bar", True))
-        elif room_type == "Suite":
-            import json
-            extra = json.loads(room_extra_info) if room_extra_info else {}
-            room_obj = SuiteRoom(room_id, room_number, price, capacity, extra.get("rooms_count", 2))
+        room = map_row_to_room(row[5:11])
+        customer = map_row_to_person(row[11:19])
+        staff = None
+        if row[19] is not None:
+            staff = map_row_to_person(row[19:27])
             
-        # 2. Reconstruct Customer Object
-        customer_obj = Customer(
-            person_id=row["cust_id"],
-            full_name=row["cust_name"],
-            email=row["cust_email"],
-            phone=row["cust_phone"],
-            passport_id=row["cust_passport"]
-        )
+        start_dt = datetime.strptime(row[1], "%Y-%m-%d")
+        end_dt = datetime.strptime(row[2], "%Y-%m-%d")
         
-        # 3. Reconstruct Staff Object
-        staff_obj = None
-        if row["staff_id"]:
-            staff_obj = Staff(
-                person_id=row["staff_id"],
-                full_name=row["staff_name"],
-                email=row["staff_email"],
-                phone=row["staff_phone"],
-                position=row["staff_pos"],
-                salary=row["staff_sal"]
-            )
-            
-        # 4. Reconstruct Booking OOP Object
-        start_date = datetime.strptime(row["start_date"], "%Y-%m-%d")
-        end_date = datetime.strptime(row["end_date"], "%Y-%m-%d")
+        b_obj = Booking(row[0], room, customer, start_dt, end_dt, staff)
+        bookings.append(b_obj.get_booking_details())
         
-        try:
-            booking_obj = Booking(
-                booking_id=row["booking_id"],
-                room=room_obj,
-                customer=customer_obj,
-                start_date=start_date,
-                end_date=end_date,
-                staff=staff_obj
-            )
-            bookings_list.append(booking_obj.get_booking_details())
-        except Exception as e:
-            # Skip invalid entries just in case, but database should have clean data
-            pass
-            
-    return {"status": "success", "count": len(bookings_list), "data": bookings_list}
+    conn.close()
+    return {"status": "success", "data": bookings}
 
-@app.post("/api/bookings", tags=["Band Qilishlar"])
-def create_booking(data: BookingCreate):
+@app.post("/api/bookings", status_code=status.HTTP_201_CREATED)
+def create_booking(booking: BookingCreate):
+    try:
+        start_dt = datetime.strptime(booking.start_date, "%Y-%m-%d")
+        end_dt = datetime.strptime(booking.end_date, "%Y-%m-%d")
+    except ValueError:
+        raise HTTPException(status_code=400, detail="Sana formati noto'g'ri (YYYY-MM-DD bo'lishi lozim)!")
+        
     conn = get_db_connection()
     cursor = conn.cursor()
     
+    cursor.execute("SELECT id, full_name, email, phone, role, passport_id, position, salary FROM people WHERE id = ? AND role = 'Customer'", (booking.customer_id,))
+    c_row = cursor.fetchone()
+    if not c_row:
+        conn.close()
+        raise HTTPException(status_code=404, detail="Mijoz topilmadi!")
+    customer = map_row_to_person(c_row)
+    
+    staff = None
+    if booking.staff_id:
+        cursor.execute("SELECT id, full_name, email, phone, role, passport_id, position, salary FROM people WHERE id = ? AND role = 'Staff'", (booking.staff_id,))
+        s_row = cursor.fetchone()
+        if not s_row:
+            conn.close()
+            raise HTTPException(status_code=404, detail="Mas'ul xodim topilmadi!")
+        staff = map_row_to_person(s_row)
+        
     try:
-        # 1. Fetch Room from DB
-        cursor.execute("SELECT * FROM rooms WHERE room_id = ?", (data.room_id,))
-        room_row = cursor.fetchone()
-        if not room_row:
-            raise RoomNotFoundException(f"ID: {data.room_id}")
-            
-        room_obj = load_room_from_row(room_row)
+        room = check_room_availability(booking.room_id, booking.start_date, booking.end_date)
+        booking_model = Booking(0, room, customer, start_dt, end_dt, staff)
         
-        # 2. Fetch Customer from DB
-        cursor.execute("SELECT * FROM people WHERE person_id = ? AND role = 'Customer'", (data.customer_id,))
-        cust_row = cursor.fetchone()
-        if not cust_row:
-            raise InvalidBookingException(f"ID: {data.customer_id} raqamli Mijoz tizimda topilmadi!")
-            
-        customer_obj = load_customer_from_row(cust_row)
-        
-        # 3. Fetch Staff if specified
-        staff_obj = None
-        if data.staff_id:
-            cursor.execute("SELECT * FROM people WHERE person_id = ? AND role = 'Staff'", (data.staff_id,))
-            staff_row = cursor.fetchone()
-            if not staff_row:
-                raise InvalidBookingException(f"ID: {data.staff_id} raqamli Xodim tizimda topilmadi!")
-            staff_obj = load_staff_from_row(staff_row)
-            
-        # 4. Convert Dates & Instantiate Booking OOP object to trigger date validity checks
-        try:
-            start_date_dt = datetime.strptime(data.start_date, "%Y-%m-%d")
-            end_date_dt = datetime.strptime(data.end_date, "%Y-%m-%d")
-        except ValueError:
-            raise InvalidBookingException("Sana formati noto'g'ri. YYYY-MM-DD ko'rinishida bo'lishi shart!")
-            
-        # Booking obyekti ichki tekshiruvlarini (kelish < ketish) ishga tushirish uchun obyekt yaratamiz
-        booking_obj = Booking(
-            booking_id=0,
-            room=room_obj,
-            customer=customer_obj,
-            start_date=start_date_dt,
-            end_date=end_date_dt,
-            staff=staff_obj
+        cursor.execute(
+            "INSERT INTO bookings (room_id, customer_id, staff_id, start_date, end_date, total_days, total_price) VALUES (?, ?, ?, ?, ?, ?, ?)",
+            (
+                booking.room_id, 
+                booking.customer_id, 
+                booking.staff_id, 
+                booking.start_date, 
+                booking.end_date, 
+                booking_model.total_days, 
+                booking_model.total_price
+            )
         )
-        
-        # 5. Check Room Availability & Overlaps
-        # Agar bitta xonani bir vaqtda 2 marta band qilmoqchi bo'linsa,
-        # u holda RoomAlreadyBookedException xatoligi tashlanadi! (TALABGA JAVOB)
-        check_room_availability(data.room_id, data.start_date, data.end_date)
-        
-        # 6. Save to DB
-        cursor.execute("""
-            INSERT INTO bookings (room_id, customer_id, staff_id, start_date, end_date, total_price)
-            VALUES (?, ?, ?, ?, ?, ?)
-        """, (
-            data.room_id,
-            data.customer_id,
-            data.staff_id,
-            data.start_date,
-            data.end_date,
-            booking_obj.total_price
-        ))
         conn.commit()
-        
     except (RoomNotFoundException, RoomAlreadyBookedException, InvalidBookingException) as e:
         conn.close()
-        # Custom Exceptionlarni tutamiz va ularni front-end tushuna olishi uchun status_code=400 da qaytaramiz
         raise HTTPException(
-            status_code=status.HTTP_400_BAD_REQUEST, 
+            status_code=400,
             detail={
                 "error_type": e.__class__.__name__,
                 "message": e.message if hasattr(e, 'message') else str(e)
@@ -312,40 +252,42 @@ def create_booking(data: BookingCreate):
         )
     except Exception as e:
         conn.close()
-        raise HTTPException(
-            status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
-            detail={"error_type": "InternalServerError", "message": f"Tizim xatoligi: {str(e)}"}
-        )
+        raise HTTPException(status_code=500, detail=str(e))
         
     conn.close()
-    return {
-        "status": "success", 
-        "message": f"{room_obj.room_number}-xona muvaffaqiyatli band qilindi!",
-        "data": {
-            "room_number": room_obj.room_number,
-            "customer_name": customer_obj.full_name,
-            "start_date": data.start_date,
-            "end_date": data.end_date,
-            "total_days": booking_obj.total_days,
-            "total_price": booking_obj.total_price
-        }
-    }
+    return {"status": "success", "message": f"{room.room_number}-xona muvaffaqiyatli band qilindi!"}
 
-@app.delete("/api/bookings/{booking_id}", tags=["Band Qilishlar"])
+@app.delete("/api/bookings/{booking_id}")
 def cancel_booking(booking_id: int):
     conn = get_db_connection()
     cursor = conn.cursor()
-    cursor.execute("SELECT * FROM bookings WHERE booking_id = ?", (booking_id,))
-    row = cursor.fetchone()
-    if not row:
+    
+    cursor.execute("SELECT COUNT(*) FROM bookings WHERE booking_id = ?", (booking_id,))
+    if cursor.fetchone()[0] == 0:
         conn.close()
-        raise HTTPException(status_code=404, detail="Band qilingan buyurtma topilmadi!")
+        raise HTTPException(status_code=404, detail="Band qilish yozuvi topilmadi!")
         
-    cursor.execute("DELETE FROM bookings WHERE booking_id = ?", (booking_id,))
-    conn.commit()
+    try:
+        cursor.execute("DELETE FROM bookings WHERE booking_id = ?", (booking_id,))
+        conn.commit()
+    except Exception as e:
+        conn.close()
+        raise HTTPException(status_code=500, detail=str(e))
+        
     conn.close()
     return {"status": "success", "message": "Band qilish muvaffaqiyatli bekor qilindi!"}
 
-# Serve Frontend static files
-frontend_path = os.path.join(os.path.dirname(os.path.dirname(__file__)), "frontend")
+# =====================================================================
+# SERVING THE FRONTEND
+# =====================================================================
+
+frontend_path = os.path.abspath(os.path.join(os.path.dirname(__file__), "..", "frontEnd"))
+
+@app.get("/")
+def read_root():
+    index_file = os.path.join(frontend_path, "index.html")
+    if os.path.exists(index_file):
+        return FileResponse(index_file)
+    return {"message": "Grand Royal Hotel Booking System backEnd is running! Frontend is not compiled."}
+
 app.mount("/", StaticFiles(directory=frontend_path, html=True), name="frontend")
