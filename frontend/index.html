@@ -1,0 +1,567 @@
+<!DOCTYPE html>
+<html lang="uz">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Grand Royal - Mehmonxona Band Qilish Tizimi</title>
+    <!-- Outfit Google Font -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Outfit:wght@300;400;500;600;700;800&display=swap" rel="stylesheet">
+    <!-- FontAwesome for Icons -->
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <!-- Main Style -->
+    <link rel="stylesheet" href="style.css">
+</head>
+<body>
+    <!-- Background dynamic glow shapes -->
+    <div class="glow-sphere glow-1"></div>
+    <div class="glow-sphere glow-2"></div>
+
+    <div class="app-container">
+        <!-- Sidebar -->
+        <aside class="sidebar">
+            <div class="logo-area">
+                <i class="fa-solid fa-hotel logo-icon"></i>
+                <div class="logo-text">
+                    <h1>Grand Royal</h1>
+                    <span>Mehmonxona Tizimi</span>
+                </div>
+            </div>
+
+            <nav class="nav-menu">
+                <button class="nav-btn active" data-tab="dashboard">
+                    <i class="fa-solid fa-chart-pie"></i> Boshqaruv paneli
+                </button>
+                <button class="nav-btn" data-tab="rooms">
+                    <i class="fa-solid fa-bed"></i> Xonalar katalogi
+                </button>
+                <button class="nav-btn" data-tab="bookings">
+                    <i class="fa-solid fa-calendar-check"></i> Band qilishlar
+                </button>
+                <button class="nav-btn" data-tab="users">
+                    <i class="fa-solid fa-users-gear"></i> Mijoz va Xodimlar
+                </button>
+                <button class="nav-btn test-btn" data-tab="exception-test">
+                    <i class="fa-solid fa-triangle-exclamation"></i> OOP & Exception Test
+                </button>
+            </nav>
+
+            <div class="sidebar-footer">
+                <div class="user-pill">
+                    <div class="avatar">
+                        <i class="fa-solid fa-user-shield"></i>
+                    </div>
+                    <div class="user-info">
+                        <h4>Oybek B.</h4>
+                        <span>Bosh Administrator</span>
+                    </div>
+                </div>
+            </div>
+        </aside>
+
+        <!-- Main Workspace -->
+        <main class="main-content">
+            <!-- Header -->
+            <header class="top-header">
+                <div class="header-title">
+                    <h2 id="page-title">Boshqaruv paneli</h2>
+                    <p id="page-desc">Tizim holati va umumiy statistika</p>
+                </div>
+                <div class="header-actions">
+                    <button class="btn btn-primary" id="open-booking-modal-btn">
+                        <i class="fa-solid fa-plus"></i> Band qilish
+                    </button>
+                </div>
+            </header>
+
+            <!-- Content Area -->
+            <div class="content-body">
+                
+                <!-- TAB 1: DASHBOARD -->
+                <section class="tab-pane active" id="tab-dashboard">
+                    <!-- Stats Grid -->
+                    <div class="stats-grid">
+                        <div class="stat-card">
+                            <div class="stat-icon purple">
+                                <i class="fa-solid fa-bed"></i>
+                            </div>
+                            <div class="stat-details">
+                                <span class="stat-label">Jami xonalar</span>
+                                <h3 class="stat-value" id="stat-total-rooms">6</h3>
+                            </div>
+                        </div>
+                        <div class="stat-card">
+                            <div class="stat-icon green">
+                                <i class="fa-solid fa-calendar-check"></i>
+                            </div>
+                            <div class="stat-details">
+                                <span class="stat-label">Faol band qilishlar</span>
+                                <h3 class="stat-value" id="stat-active-bookings">1</h3>
+                            </div>
+                        </div>
+                        <div class="stat-card">
+                            <div class="stat-icon blue">
+                                <i class="fa-solid fa-users"></i>
+                            </div>
+                            <div class="stat-details">
+                                <span class="stat-label">Mijozlar soni</span>
+                                <h3 class="stat-value" id="stat-total-customers">2</h3>
+                            </div>
+                        </div>
+                        <div class="stat-card">
+                            <div class="stat-icon gold">
+                                <i class="fa-solid fa-wallet"></i>
+                            </div>
+                            <div class="stat-details">
+                                <span class="stat-label">Umumiy tushum</span>
+                                <h3 class="stat-value" id="stat-total-revenue">0 UZS</h3>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- Interactive Dashboard View -->
+                    <div class="dashboard-row">
+                        <!-- Left: Live Bookings -->
+                        <div class="panel flex-2">
+                            <div class="panel-header">
+                                <h3><i class="fa-solid fa-clock-rotate-left"></i> Oxirgi band qilishlar</h3>
+                                <a href="#" class="view-all-link" onclick="switchTab('bookings')">Barchasi</a>
+                            </div>
+                            <div class="panel-body">
+                                <div class="table-container">
+                                    <table class="data-table">
+                                        <thead>
+                                            <tr>
+                                                <th>Mijoz</th>
+                                                <th>Xona</th>
+                                                <th>Kelish sanasi</th>
+                                                <th>Ketish sanasi</th>
+                                                <th>Narx</th>
+                                                <th>Holat</th>
+                                            </tr>
+                                        </thead>
+                                        <tbody id="dashboard-bookings-table">
+                                            <!-- Loaded via JS -->
+                                        </tbody>
+                                    </table>
+                                </div>
+                            </div>
+                        </div>
+
+                        <!-- Right: Fast Booking Form Info -->
+                        <div class="panel flex-1 glass-card highlight-card">
+                            <div class="panel-header">
+                                <h3><i class="fa-solid fa-circle-info"></i> Tizim haqida</h3>
+                            </div>
+                            <div class="panel-body info-panel-body">
+                                <p><strong>Grand Royal</strong> - bu OYT (Ob'ektga yo'naltirilgan dasturlash) va ilg'or Exception Handling mezonlari asosida loyihalashtirilgan mehmonxona tizimi.</p>
+                                <div class="features-list">
+                                    <div class="feat-item">
+                                        <i class="fa-solid fa-circle-check text-green"></i>
+                                        <span><strong>Abstraksiya:</strong> Room va Person mavhum klasslari orqali tizim elementlarini model qilish</span>
+                                    </div>
+                                    <div class="feat-item">
+                                        <i class="fa-solid fa-circle-check text-green"></i>
+                                        <span><strong>Vorislik:</strong> Xonalar (Standard, Deluxe, Suite) va Shaxslar (Customer, Staff) klasslarining vorisligi</span>
+                                    </div>
+                                    <div class="feat-item">
+                                        <i class="fa-solid fa-circle-check text-green"></i>
+                                        <span><strong>Exception Handling:</strong> Ikki marta band qilishni oldini olish, shaxsiy istisnolar yaratish</span>
+                                    </div>
+                                </div>
+                                <button class="btn btn-outline btn-block" onclick="switchTab('exception-test')">
+                                    Exception Tizimini Sinash
+                                </button>
+                            </div>
+                        </div>
+                    </div>
+                </section>
+
+                <!-- TAB 2: ROOMS -->
+                <section class="tab-pane" id="tab-rooms">
+                    <div class="section-actions">
+                        <div class="search-bar">
+                            <i class="fa-solid fa-magnifying-glass"></i>
+                            <input type="text" id="room-search" placeholder="Xona raqami bo'yicha qidirish...">
+                        </div>
+                        <button class="btn btn-secondary" id="open-add-room-modal-btn">
+                            <i class="fa-solid fa-plus"></i> Yangi Xona qo'shish
+                        </button>
+                    </div>
+
+                    <!-- Rooms Grid -->
+                    <div class="rooms-grid" id="rooms-grid-container">
+                        <!-- Loaded dynamically via JS -->
+                    </div>
+                </section>
+
+                <!-- TAB 3: BOOKINGS -->
+                <section class="tab-pane" id="tab-bookings">
+                    <div class="panel">
+                        <div class="panel-body">
+                            <div class="table-container">
+                                <table class="data-table">
+                                    <thead>
+                                        <tr>
+                                            <th>ID</th>
+                                            <th>Mijoz ismi</th>
+                                            <th>Xona raqami</th>
+                                            <th>Xona turi</th>
+                                            <th>Sana diapazoni</th>
+                                            <th>Kun</th>
+                                            <th>Umumiy summa</th>
+                                            <th>Rasmiylashtirdi</th>
+                                            <th>Amal</th>
+                                        </tr>
+                                    </thead>
+                                    <tbody id="bookings-table-body">
+                                        <!-- Loaded dynamically via JS -->
+                                    </tbody>
+                                </table>
+                            </div>
+                        </div>
+                    </div>
+                </section>
+
+                <!-- TAB 4: USERS & STAFF -->
+                <section class="tab-pane" id="tab-users">
+                    <div class="users-split">
+                        <!-- Left: Customers -->
+                        <div class="panel flex-1">
+                            <div class="panel-header">
+                                <h3><i class="fa-solid fa-user-tag"></i> Mijozlar ro'yxati</h3>
+                                <button class="btn btn-xs btn-primary" id="open-add-customer-modal-btn">
+                                    <i class="fa-solid fa-plus"></i> Mijoz qo'shish
+                                </button>
+                            </div>
+                            <div class="panel-body">
+                                <div class="table-container">
+                                    <table class="data-table">
+                                        <thead>
+                                            <tr>
+                                                <th>Ism</th>
+                                                <th>Aloqa</th>
+                                                <th>Pasport</th>
+                                            </tr>
+                                        </thead>
+                                        <tbody id="customers-table-body">
+                                            <!-- Loaded dynamically via JS -->
+                                        </tbody>
+                                    </table>
+                                </div>
+                            </div>
+                        </div>
+
+                        <!-- Right: Staff -->
+                        <div class="panel flex-1">
+                            <div class="panel-header">
+                                <h3><i class="fa-solid fa-user-tie"></i> Xodimlar ro'yxati</h3>
+                                <button class="btn btn-xs btn-secondary" id="open-add-staff-modal-btn">
+                                    <i class="fa-solid fa-plus"></i> Xodim qo'shish
+                                </button>
+                            </div>
+                            <div class="panel-body">
+                                <div class="table-container">
+                                    <table class="data-table">
+                                        <thead>
+                                            <tr>
+                                                <th>Ism</th>
+                                                <th>Lavozim</th>
+                                                <th>Aloqa</th>
+                                                <th>Oylik maosh</th>
+                                            </tr>
+                                        </thead>
+                                        <tbody id="staff-table-body">
+                                            <!-- Loaded dynamically via JS -->
+                                        </tbody>
+                                    </table>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </section>
+
+                <!-- TAB 5: EXCEPTION & OOP TEST -->
+                <section class="tab-pane" id="tab-exception-test">
+                    <div class="exception-grid">
+                        <!-- Test Info Card -->
+                        <div class="panel glass-card exception-info-card">
+                            <div class="panel-header">
+                                <h3><i class="fa-solid fa-shield-halved"></i> OOP va Xatoliklarni Qayta Ishlash Konsepsiyasi</h3>
+                            </div>
+                            <div class="panel-body">
+                                <p class="lead-text">Tizimda <strong>bitta xonani bir vaqtning o'zida ikki marta band qilish</strong> oldi custom Exception yordamida olinadi.</p>
+                                
+                                <div class="flowchart">
+                                    <div class="flow-step">
+                                        <i class="fa-solid fa-file-signature"></i>
+                                        <span>Band qilish so'rovi</span>
+                                    </div>
+                                    <div class="flow-arrow"><i class="fa-solid fa-arrow-right"></i></div>
+                                    <div class="flow-step warning">
+                                        <i class="fa-solid fa-magnifying-glass"></i>
+                                        <span>Sanalar tekshiruvi (SQL overlap)</span>
+                                    </div>
+                                    <div class="flow-arrow"><i class="fa-solid fa-arrow-right"></i></div>
+                                    <div class="flow-step error">
+                                        <i class="fa-solid fa-ban"></i>
+                                        <span>RoomAlreadyBookedException!</span>
+                                    </div>
+                                </div>
+
+                                <div class="code-preview">
+                                    <h4>Tizim Python Kodining istisno qismi:</h4>
+                                    <pre><code>class RoomAlreadyBookedException(HotelException):
+    def __init__(self, room_number, start_date, end_date):
+        message = f"Xatolik: {room_number}-xonani [{start_date}] dan [{end_date}] gacha band qilib bo'lmaydi. Bu vaqtda xona band!"
+        super().__init__(message)</code></pre>
+                                </div>
+                            </div>
+                        </div>
+
+                        <!-- Test Action Card -->
+                        <div class="panel glass-card exception-action-card">
+                            <div class="panel-header">
+                                <h3><i class="fa-solid fa-vial"></i> Sun'iy Konflikt Yaratishtirib Sinash</h3>
+                            </div>
+                            <div class="panel-body">
+                                <p>Pastdagi tugmani bosganingizda, tizim avtomatik ravishda <strong>101-xonani 2026-05-24 dan 2026-05-26 gacha</strong> band qilishga 2-marta so'rov yuboradi. Ushbu xona bu vaqtda band bo'lganligi uchun tizim <strong>RoomAlreadyBookedException</strong> xatosini qaytaradi.</p>
+
+                                <div class="booking-conflict-details">
+                                    <div class="conflict-room">
+                                        <i class="fa-solid fa-bed"></i>
+                                        <div>
+                                            <strong>101-Xona (Standard)</strong>
+                                            <span>Mavjud bandlik: 2026-05-24 dan 2026-05-26 gacha (Jahongir A.)</span>
+                                        </div>
+                                    </div>
+                                    <div class="conflict-attempt">
+                                        <i class="fa-solid fa-user-plus text-purple"></i>
+                                        <div>
+                                            <strong>Yangi urinish:</strong>
+                                            <span>Madina S. tomonidan 2026-05-25 dan 2026-05-27 gacha (1 kun mos kelish/kesishish mavjud!)</span>
+                                        </div>
+                                    </div>
+                                </div>
+
+                                <button class="btn btn-danger btn-block btn-lg" id="run-conflict-test-btn">
+                                    <i class="fa-solid fa-bolt"></i> Konfliktni Sinash (Double Booking Test)
+                                </button>
+
+                                <div id="test-result-box" class="test-result-box hidden">
+                                    <!-- Loaded via JS -->
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </section>
+
+            </div>
+        </main>
+    </div>
+
+    <!-- MODAL 1: ADD BOOKING -->
+    <div class="modal-overlay" id="booking-modal">
+        <div class="modal-content glass-card">
+            <div class="modal-header">
+                <h2><i class="fa-solid fa-calendar-plus text-purple"></i> Xonani band qilish</h2>
+                <button class="modal-close" onclick="closeModal('booking-modal')">&times;</button>
+            </div>
+            <form id="booking-form">
+                <div class="modal-body">
+                    <div class="form-row">
+                        <div class="form-group">
+                            <label for="booking-room-select">Xonani tanlang *</label>
+                            <select id="booking-room-select" required onchange="calculateBookingPrice()">
+                                <option value="">-- Tanlang --</option>
+                                <!-- Loaded via JS -->
+                            </select>
+                        </div>
+                        <div class="form-group">
+                            <label for="booking-customer-select">Mijozni tanlang *</label>
+                            <select id="booking-customer-select" required>
+                                <option value="">-- Tanlang --</option>
+                                <!-- Loaded via JS -->
+                            </select>
+                        </div>
+                    </div>
+
+                    <div class="form-row">
+                        <div class="form-group">
+                            <label for="booking-start-date">Kelish sanasi *</label>
+                            <input type="date" id="booking-start-date" required onchange="calculateBookingPrice()">
+                        </div>
+                        <div class="form-group">
+                            <label for="booking-end-date">Ketish sanasi *</label>
+                            <input type="date" id="booking-end-date" required onchange="calculateBookingPrice()">
+                        </div>
+                    </div>
+
+                    <div class="form-group">
+                        <label for="booking-staff-select">Qabul qiluvchi xodim (ixtiyoriy)</label>
+                        <select id="booking-staff-select">
+                            <option value="">-- Tanlang --</option>
+                            <!-- Loaded via JS -->
+                        </select>
+                    </div>
+
+                    <!-- Price calculation preview -->
+                    <div class="price-calculation-preview hidden" id="price-calc-box">
+                        <div class="price-calc-details">
+                            <span id="price-calc-days">0 kecha x 0 UZS</span>
+                            <strong id="price-calc-total">0 UZS</strong>
+                        </div>
+                    </div>
+                </div>
+                <div class="modal-footer">
+                    <button type="button" class="btn btn-outline" onclick="closeModal('booking-modal')">Bekor qilish</button>
+                    <button type="submit" class="btn btn-primary">Tasdiqlash</button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <!-- MODAL 2: ADD ROOM -->
+    <div class="modal-overlay" id="room-modal">
+        <div class="modal-content glass-card">
+            <div class="modal-header">
+                <h2><i class="fa-solid fa-plus text-purple"></i> Yangi Xona qo'shish</h2>
+                <button class="modal-close" onclick="closeModal('room-modal')">&times;</button>
+            </div>
+            <form id="room-form">
+                <div class="modal-body">
+                    <div class="form-row">
+                        <div class="form-group">
+                            <label for="room-number-input">Xona raqami *</label>
+                            <input type="text" id="room-number-input" placeholder="Masalan: 105" required>
+                        </div>
+                        <div class="form-group">
+                            <label for="room-type-select">Xona turi *</label>
+                            <select id="room-type-select" required onchange="toggleRoomTypeFields()">
+                                <option value="Standard">Standard (Oddiy)</option>
+                                <option value="Deluxe">Deluxe (Lyuks)</option>
+                                <option value="Suite">Suite (Super Lyuks)</option>
+                            </select>
+                        </div>
+                    </div>
+
+                    <div class="form-row">
+                        <div class="form-group">
+                            <label for="room-price-input">Bir kecha narxi (UZS) *</label>
+                            <input type="number" id="room-price-input" min="1000" placeholder="Narxni kiriting" required>
+                        </div>
+                        <div class="form-group">
+                            <label for="room-capacity-input">Sig'imi (Kishi soni) *</label>
+                            <input type="number" id="room-capacity-input" min="1" max="10" placeholder="Masalan: 2" required>
+                        </div>
+                    </div>
+
+                    <!-- Dynamic field for Deluxe -->
+                    <div class="form-group hidden" id="deluxe-extra-group">
+                        <label class="checkbox-container">
+                            <input type="checkbox" id="room-minibar-checkbox" checked>
+                            <span class="checkmark"></span>
+                            Xonada mini-bar mavjud
+                        </label>
+                    </div>
+
+                    <!-- Dynamic field for Suite -->
+                    <div class="form-group hidden" id="suite-extra-group">
+                        <label for="room-rooms-count">Xonalar soni *</label>
+                        <input type="number" id="room-rooms-count" min="2" max="5" value="2">
+                    </div>
+                </div>
+                <div class="modal-footer">
+                    <button type="button" class="btn btn-outline" onclick="closeModal('room-modal')">Bekor qilish</button>
+                    <button type="submit" class="btn btn-primary">Qo'shish</button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <!-- MODAL 3: ADD CUSTOMER -->
+    <div class="modal-overlay" id="customer-modal">
+        <div class="modal-content glass-card">
+            <div class="modal-header">
+                <h2><i class="fa-solid fa-user-plus text-purple"></i> Yangi Mijoz qo'shish</h2>
+                <button class="modal-close" onclick="closeModal('customer-modal')">&times;</button>
+            </div>
+            <form id="customer-form">
+                <div class="modal-body">
+                    <div class="form-group">
+                        <label for="cust-name-input">To'liq ism-familiyasi *</label>
+                        <input type="text" id="cust-name-input" placeholder="Masalan: Jahongir Aliyev" required>
+                    </div>
+                    <div class="form-row">
+                        <div class="form-group">
+                            <label for="cust-email-input">Elektron pochta *</label>
+                            <input type="email" id="cust-email-input" placeholder="email@example.com" required>
+                        </div>
+                        <div class="form-group">
+                            <label for="cust-phone-input">Telefon raqam *</label>
+                            <input type="text" id="cust-phone-input" placeholder="+998901234567" required>
+                        </div>
+                    </div>
+                    <div class="form-group">
+                        <label for="cust-passport-input">Pasport seriyasi va raqami *</label>
+                        <input type="text" id="cust-passport-input" placeholder="Masalan: AC1234567" required>
+                    </div>
+                </div>
+                <div class="modal-footer">
+                    <button type="button" class="btn btn-outline" onclick="closeModal('customer-modal')">Bekor qilish</button>
+                    <button type="submit" class="btn btn-primary">Qo'shish</button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <!-- MODAL 4: ADD STAFF -->
+    <div class="modal-overlay" id="staff-modal">
+        <div class="modal-content glass-card">
+            <div class="modal-header">
+                <h2><i class="fa-solid fa-user-plus text-purple"></i> Yangi Xodim qo'shish</h2>
+                <button class="modal-close" onclick="closeModal('staff-modal')">&times;</button>
+            </div>
+            <form id="staff-form">
+                <div class="modal-body">
+                    <div class="form-group">
+                        <label for="staff-name-input">To'liq ism-familiyasi *</label>
+                        <input type="text" id="staff-name-input" placeholder="Masalan: Zilola Karimova" required>
+                    </div>
+                    <div class="form-row">
+                        <div class="form-group">
+                            <label for="staff-email-input">Elektron pochta *</label>
+                            <input type="email" id="staff-email-input" placeholder="email@hotel.uz" required>
+                        </div>
+                        <div class="form-group">
+                            <label for="staff-phone-input">Telefon raqam *</label>
+                            <input type="text" id="staff-phone-input" placeholder="+998933216547" required>
+                        </div>
+                    </div>
+                    <div class="form-row">
+                        <div class="form-group">
+                            <label for="staff-position-input">Lavozimi *</label>
+                            <input type="text" id="staff-position-input" placeholder="Masalan: Administrator" required>
+                        </div>
+                        <div class="form-group">
+                            <label for="staff-salary-input">Oylik maoshi (UZS) *</label>
+                            <input type="number" id="staff-salary-input" min="100000" placeholder="Maoshni kiriting" required>
+                        </div>
+                    </div>
+                </div>
+                <div class="modal-footer">
+                    <button type="button" class="btn btn-outline" onclick="closeModal('staff-modal')">Bekor qilish</button>
+                    <button type="submit" class="btn btn-primary">Qo'shish</button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <!-- TOAST NOTIFICATION CONTAINER -->
+    <div id="toast-container" class="toast-container"></div>
+
+    <!-- Main JS -->
+    <script src="app.js"></script>
+</body>
+</html>
